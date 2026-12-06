@@ -122,6 +122,7 @@ class PlanLink(BaseModel):
     explanation: str
     source_url: str
     quote: str
+    semantic_verified: bool = Field(default=False, exclude_if=lambda verified: not verified)
 
 
 class QualitativeEvidence(BaseModel):
