@@ -48,8 +48,12 @@ def test_run_warns_when_usage_above_share(tavily_run, usage_says, capsys):
     assert "Внимание:" in capsys.readouterr().out
 
 
-def test_default_run_loads_yandex_only(monkeypatch, tmp_path, case_store):
+@pytest.mark.parametrize(("args", "budget"), [([], 80), (["--first-run"], 100), (["--budget", "5"], 5)])
+def test_default_run_loads_yandex_only(monkeypatch, tmp_path, case_store, make_case, args, budget):
     from aidigest.pipeline import RunReport
+    from aidigest.store import StoreData
+
+    case_store.save(StoreData([make_case()], set()))
 
     monkeypatch.delenv("AIDIGEST_SEARCH_PROVIDER", raising=False)
     monkeypatch.setenv("AIDIGEST_DATA_DIR", str(tmp_path))
@@ -61,9 +65,10 @@ def test_default_run_loads_yandex_only(monkeypatch, tmp_path, case_store):
     client = Mock()
     monkeypatch.setattr("aidigest.yandex_search.YandexSearch", client)
     monkeypatch.setattr("aidigest.pipeline.run_cycle", Mock(return_value=RunReport()))
-    assert main(["run", "--budget", "5"]) == 0
+    assert main(["run", *args]) == 0
     assert creds.call_args.args[0].name == "secrets.env"
     assert client.call_args.args[:2] == ("test", "folder")
+    assert client.call_args.args[3].total == budget
     usage.assert_not_called()
 
 

@@ -14,11 +14,13 @@ def test_default_api_does_not_load_tavily_credentials(monkeypatch):
     kwargs = dict(username=None, password=None, secret_key=None)
     default_app = create_app(Mock(), **kwargs)
     assert default_app.state.run_service.credits()["known"] is False
+    assert default_app.state.run_service.credits()["run_budget"] == 80
     load_creds.assert_not_called()
 
     monkeypatch.setenv("AIDIGEST_SEARCH_PROVIDER", "tavily")
     tavily_app = create_app(Mock(), **kwargs)
     assert tavily_app.state.run_service.tavily_token == "test"
+    assert tavily_app.state.run_service.credits()["run_budget"] == 50
     assert load_creds.call_args.args[0].name == "secrets.env"
 
 

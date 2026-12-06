@@ -64,6 +64,15 @@ def _case_row(case: Case) -> CaseRow:
     )
 
 
+def _case_filter(query: CaseQuery) -> CaseFilter:
+    return CaseFilter(
+        q=query.q, level=query.level, status=query.status, reliability=query.reliability,
+        criterion=query.criterion, plan=query.plan, industry=query.industry, hide_doubtful=query.doubtful == "1",
+        with_metrics=None if query.metrics is None else query.metrics == "1",
+        created_from=query.created_from, created_to=query.created_to,
+    )
+
+
 def api_routes(case_service: CaseService, catalog: CatalogService, runs: RunService) -> APIRouter:
     router = APIRouter(prefix="/api")
     level_options = [Option(value=level.value, label=level.value) for level in Level]
@@ -87,11 +96,7 @@ def api_routes(case_service: CaseService, catalog: CatalogService, runs: RunServ
 
     @router.get("/cases")
     def cases(query: Annotated[CaseQuery, Query()]) -> CaseList:
-        items, total = case_service.list(CaseFilter(
-            q=query.q, level=query.level, status=query.status, reliability=query.reliability,
-            criterion=query.criterion, plan=query.plan, industry=query.industry, hide_doubtful=query.doubtful == "1",
-            with_metrics=None if query.metrics is None else query.metrics == "1",
-        ))
+        items, total = case_service.list(_case_filter(query))
         return CaseList(total=total, updated=case_service.updated_at(), cases=[_case_row(case) for case in items])
 
     @router.get("/cases/{case_id}")
@@ -108,9 +113,9 @@ def api_routes(case_service: CaseService, catalog: CatalogService, runs: RunServ
         )
 
     @router.get("/export.xlsx", response_class=Response)
-    def export() -> Response:
+    def export(query: Annotated[CaseQuery, Query()]) -> Response:
         filename = f"aidigest_cases_{date.today().isoformat()}.xlsx"
-        return Response(case_service.export_xlsx(), media_type=XLSX_TYPE,
+        return Response(case_service.export_xlsx(_case_filter(query)), media_type=XLSX_TYPE,
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
     @router.get("/credits")

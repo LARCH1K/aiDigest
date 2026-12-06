@@ -28,6 +28,18 @@ queries:
     text: Свердловская область искусственный интеллект пилотный проект
     use_registry_domains: false
     language: ru
+  - level: Свердловская область
+    text: Екатеринбург нейросеть общественный транспорт умные светофоры время в пути
+    use_registry_domains: true
+    language: ru
+  - level: Свердловская область
+    text: Свердловская область искусственный интеллект контроль качества продукции снижение брака
+    use_registry_domains: true
+    language: ru
+  - level: Свердловская область
+    text: Средний Урал искусственный интеллект ЖКХ выявление аварий результаты внедрения
+    use_registry_domains: true
+    language: ru
 
   # --- Регионы РФ ---
   - level: регионы РФ
@@ -46,6 +58,26 @@ queries:
     text: компания внедрила искусственный интеллект экономия рост производительности кейс
     use_registry_domains: false
     language: ru
+  - level: регионы РФ
+    text: региональный МФЦ голосовой помощник искусственный интеллект доля обработанных обращений
+    use_registry_domains: false
+    language: ru
+  - level: регионы РФ
+    text: регион нейросеть диагностика медицина число обследований результаты внедрения
+    use_registry_domains: true
+    language: ru
+  - level: регионы РФ
+    text: регион искусственный интеллект мониторинг лесных пожаров результаты работы
+    use_registry_domains: false
+    language: ru
+  - level: регионы РФ
+    text: регионы внедрение ИИ обработка обращений граждан время подготовки ответа
+    use_registry_domains: true
+    language: ru
+  - level: регионы РФ
+    text: предприятие компьютерное зрение контроль качества внедрение снижение брака
+    use_registry_domains: false
+    language: ru
 
   # --- Мир ---
   - level: мир
@@ -62,5 +94,25 @@ queries:
     language: en
   - level: мир
     text: company deployed generative AI productivity gains percent case study
+    use_registry_domains: false
+    language: en
+  - level: мир
+    text: public hospital AI radiology screening deployment patients waiting time evaluation results
+    use_registry_domains: false
+    language: en
+  - level: мир
+    text: local government AI contact centre pilot call resolution time evaluation
+    use_registry_domains: false
+    language: en
+  - level: мир
+    text: public sector AI implementation case study document processing error rate evaluation
+    use_registry_domains: true
+    language: en
+  - level: мир
+    text: city deployed artificial intelligence traffic signals reduced congestion travel time evaluation
+    use_registry_domains: false
+    language: en
+  - level: мир
+    text: factory implemented AI predictive maintenance case study reduced downtime
     use_registry_domains: false
     language: en

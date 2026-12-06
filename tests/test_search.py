@@ -53,7 +53,8 @@ def test_real_configs_load():
     s = load_settings(Path("config/settings.yaml"))
     q = load_queries(Path("config/queries.yaml"))
     assert s.first_run_budget == 100 and s.run_budget == 50 and s.confirm_share == 0.4
-    assert {x.level for x in q} == set(Level) and len(q) <= 14
+    assert len({x.text for x in q}) == len(q)
     for lvl in Level:
-        kinds = {x.use_registry_domains for x in q if x.level == lvl}
-        assert kinds == {True, False}, lvl
+        level_queries = [x for x in q if x.level == lvl]
+        assert len(level_queries) == 9, lvl
+        assert {x.use_registry_domains for x in level_queries} == {True, False}, lvl

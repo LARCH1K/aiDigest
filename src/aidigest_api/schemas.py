@@ -41,6 +41,21 @@ class CaseQuery(RequestModel):
     criterion: str = ""
     plan: str = ""
     industry: str = ""
+    created_from: date | None = None
+    created_to: date | None = None
+
+    @field_validator("created_from", "created_to", mode="before")
+    @classmethod
+    def calendar_date(cls, value: str | date | None) -> date | None:
+        if not isinstance(value, str):
+            return value
+        try:
+            parsed = date.fromisoformat(value)
+        except ValueError:
+            raise ValueError("Ожидается дата в формате ГГГГ-ММ-ДД") from None
+        if value == parsed.isoformat():
+            return parsed
+        raise ValueError("Ожидается дата в формате ГГГГ-ММ-ДД")
 
     @field_validator("criterion")
     @classmethod

@@ -9,6 +9,7 @@ from aidigest.models import Level
 
 class Settings(BaseModel):
     run_budget: float = 50
+    yandex_run_budget: float = 80
     first_run_budget: float = 100
     confirm_share: float = 0.4
     freshness_days: int = 30
@@ -19,6 +20,9 @@ class Settings(BaseModel):
     max_rechecks: int = 2
     llm_model: str = "GigaChat-3-Pro"
     monthly_warn_share: float = 0.8
+
+    def regular_run_budget(self, provider: str) -> float:
+        return self.yandex_run_budget if provider == "yandex" else self.run_budget
 
 
 class QuerySpec(BaseModel):

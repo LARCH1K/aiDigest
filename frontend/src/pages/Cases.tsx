@@ -11,12 +11,15 @@ const selectFilters = [
   { name: "level", label: "Уровень", empty: "Все уровни" },
   { name: "status", label: "Подтверждение", empty: "Любое" },
   { name: "reliability", label: "Достоверность", empty: "Любая" },
-  { name: "criterion", label: "Тип эффекта", empty: "Любой тип эффекта" },
   { name: "plan", label: "Показатель нацплана", empty: "Все показатели" },
+] as const;
+const dateFilters = [
+  { name: "created_from", label: "Создан с" },
+  { name: "created_to", label: "Создан по" },
 ] as const;
 type FilterOptions = Record<(typeof selectFilters)[number]["name"], Option[]>;
 type Sort = { index: number; direction: "ascending" | "descending" };
-const textFilters = ["q", ...selectFilters.map(({ name }) => name)] as const;
+const valueFilters = ["q", ...selectFilters.map(({ name }) => name), ...dateFilters.map(({ name }) => name)] as const;
 const warning = "Цифра не найдена в тексте статьи — проверьте по ссылке";
 const levelClasses: Record<Level, string> = {
   мир: "level-world",
@@ -26,29 +29,31 @@ const levelClasses: Record<Level, string> = {
 const reliabilityRanks = ["высокая", "средняя", "низкая"];
 const columns: {
   label: string;
+  width: string;
   value?: (row: CaseRow) => string;
   secondary?: (row: CaseRow) => string;
   title?: string;
 }[] = [
-  { label: "Кейс", value: (row) => row.title, secondary: (row) => row.organization ?? "" },
-  { label: "Уровень", value: (row) => row.level },
-  { label: "Регион", value: (row) => row.region || row.country },
-  { label: "Показатели" },
-  { label: "Стадия", value: (row) => row.stage },
-  { label: "Статус", value: (row) => row.status_label },
+  { label: "Кейс", width: "21%", value: (row) => row.title, secondary: (row) => row.organization ?? "" },
+  { label: "Уровень", width: "12%", value: (row) => row.level },
+  { label: "Показатели", width: "17%" },
+  { label: "Стадия", width: "8%", value: (row) => row.stage },
+  { label: "Статус", width: "13%", value: (row) => row.status_label },
   {
     label: "Достоверность",
+    width: "11%",
     value: (row) => String(reliabilityRanks.includes(row.reliability ?? "")
       ? reliabilityRanks.indexOf(row.reliability ?? "") : reliabilityRanks.length),
     title: "Лучшая оценка среди источников кейса",
   },
-  { label: "Обновлён", value: (row) => row.updated.slice(0, 10), title: "Дата обновления кейса" },
+  { label: "Создан", width: "9%", value: (row) => row.first_seen, title: "Дата первого добавления в реестр" },
+  { label: "Обновлён", width: "9%", value: (row) => row.updated.slice(0, 10), title: "Дата обновления кейса" },
 ];
 const collator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
 
 function queryFromAddress(search: URLSearchParams) {
   const query = new URLSearchParams();
-  for (const key of textFilters) {
+  for (const key of valueFilters) {
     const value = search.get(key);
     const normalized = key === "industry" ? value?.trim().replace(/\s+/g, " ").toLowerCase().replace(/ё/g, "е") : value;
     if (normalized) query.set(key, normalized);
@@ -66,7 +71,7 @@ function CasesFilters({ query, options }: { query: URLSearchParams; options: Fil
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const search = new URLSearchParams();
-    for (const key of textFilters) {
+    for (const key of valueFilters) {
       const value = String(data.get(key) ?? "");
       if (value) search.set(key, value);
     }
@@ -99,6 +104,14 @@ function CasesFilters({ query, options }: { query: URLSearchParams; options: Fil
           </label>
         );
       })}
+      <div className="case-date-filters">
+        {dateFilters.map(({ name, label }) => (
+          <label className="field" key={name}>
+            <span>{label}</span>
+            <input type="date" name={name} defaultValue={query.get(name) ?? ""} max="9999-12-31" />
+          </label>
+        ))}
+      </div>
       <div className="checks">
         <label className="check">
           <input type="checkbox" name="metrics" value="1" defaultChecked={query.get("metrics") === "1"} />
@@ -139,7 +152,8 @@ function MetricsCell({ row, indicators }: { row: CaseRow; indicators: Option[] }
   const lines = [...metrics, ...links];
   const remaining = lines.length - 3;
   return (
-    <td className="case-metrics">
+    <td className="case-metrics" role="cell">
+      <span className="registry-field-label">Показатели</span>
       {lines.length > 0
         ? <ul>{expanded ? lines : lines.slice(0, 3)}</ul>
         : "—"}
@@ -161,7 +175,9 @@ function CasesTable({ rows, indicators }: { rows: CaseRow[]; indicators: Option[
   // При равенстве сохраняем порядок, заданный предыдущими сортировками.
   const sorted = [...rows];
   for (const { index, direction } of [...sorts].reverse()) {
-    const { value, secondary } = columns[index];
+    const column = columns[index];
+    if (!column) continue;
+    const { value, secondary } = column;
     if (!value) continue;
     const sign = direction === "ascending" ? 1 : -1;
     sorted.sort((a, b) => {
@@ -170,22 +186,43 @@ function CasesTable({ rows, indicators }: { rows: CaseRow[]; indicators: Option[
     });
   }
 
-  function sortBy(index: number) {
-    const next: Sort = {
-      index,
-      direction: primary?.index === index && primary.direction === "ascending" ? "descending" : "ascending",
-    };
+  function setSorts(next: Sort[]) {
     navigate({ pathname, search, hash }, {
       replace: true,
       preventScrollReset: true,
-      state: { casesSorts: [next, ...sorts.filter((sort) => sort.index !== index)] },
+      state: { casesSorts: next },
     });
+  }
+
+  function sortBy(index: number, direction: Sort["direction"] = primary?.index === index && primary.direction === "ascending"
+    ? "descending" : "ascending") {
+    setSorts([{ index, direction }, ...sorts.filter((sort) => sort.index !== index)]);
   }
 
   return (
     <>
+      <label className="field registry-sort">
+        <span>Сортировка</span>
+        <select value={primary ? `${primary.index}:${primary.direction}` : ""} onChange={(event) => {
+          if (!event.target.value) {
+            setSorts([]);
+            return;
+          }
+          const [index, direction] = event.target.value.split(":");
+          sortBy(Number(index), direction === "descending" ? "descending" : "ascending");
+        }}>
+          <option value="">По умолчанию</option>
+          {columns.map(({ label, value }, index) => value && (
+            <optgroup key={label} label={label}>
+              <option value={`${index}:ascending`}>{label} ↑</option>
+              <option value={`${index}:descending`}>{label} ↓</option>
+            </optgroup>
+          ))}
+        </select>
+      </label>
       <div className="table-wrap card registry-table" tabIndex={0} role="region" aria-label="Таблица кейсов">
-        <table className="table sortable">
+        <table className="table sortable" role="table">
+          <colgroup>{columns.map(({ label, width }) => <col key={label} style={{ width }} />)}</colgroup>
           <thead>
             <tr>
               {columns.map(({ label, value, title }, index) => value ? (
@@ -203,26 +240,45 @@ function CasesTable({ rows, indicators }: { rows: CaseRow[]; indicators: Option[
               ) : <th key={label} scope="col">{label}</th>)}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {sorted.map((row) => (
-              <tr key={row.id}>
-                <td className="case-title">
+              <tr key={row.id} role="row">
+                <td className="case-title" role="cell">
                   <Link to={`/case/${encodeURIComponent(row.id)}`} state={{ casesSearch: search }}>{row.title}</Link>
                   {row.organization && <small>{row.organization}</small>}
                 </td>
-                <td><span className={`level ${levelClasses[row.level]}`}>{formatLabel(row.level)}</span></td>
-                <td className="col-region">{row.region || row.country}</td>
+                <td role="cell">
+                  <span className="registry-field-label">Уровень</span>
+                  <span className={`level ${levelClasses[row.level]}`}>{formatLabel(row.level)}</span>
+                </td>
                 <MetricsCell row={row} indicators={indicators} />
-                <td className="nowrap">{formatLabel(row.stage)}</td>
-                <td><span className={`pill pill-${row.status_class}`}>{formatLabel(row.status_label)}</span></td>
-                <td><span className={`pill pill-${row.reliability_class}`}>{formatLabel(row.reliability_label)}</span></td>
-                <td className="nowrap"><time dateTime={row.updated}>{formatDate(row.updated)}</time></td>
+                <td role="cell">
+                  <span className="registry-field-label">Стадия</span>
+                  {formatLabel(row.stage)}
+                </td>
+                <td role="cell">
+                  <span className="registry-field-label">Статус</span>
+                  <span className={`pill pill-${row.status_class}`}>{formatLabel(row.status_label)}</span>
+                </td>
+                <td role="cell">
+                  <span className="registry-field-label">Достоверность</span>
+                  <span className={`pill pill-${row.reliability_class}`}>{formatLabel(row.reliability_label)}</span>
+                </td>
+                <td className="case-date" role="cell">
+                  <span className="registry-field-label">Создан</span>
+                  <time dateTime={row.first_seen}>{formatDate(row.first_seen)}</time>
+                </td>
+                <td className="case-date" role="cell">
+                  <span className="registry-field-label">Обновлён</span>
+                  <time dateTime={row.updated}>{formatDate(row.updated)}</time>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="hint">Клик по заголовку колонки сортирует таблицу. ⚠ — цифру не удалось найти в тексте статьи.</p>
+      <p className="hint"><span className="registry-sort-hint">Клик по заголовку колонки сортирует таблицу. </span>
+        ⚠ — цифру не удалось найти в тексте статьи.</p>
     </>
   );
 }
@@ -236,10 +292,11 @@ function NoMatches() {
   );
 }
 
-function CasesResults({ query, unmatched, validateOnServer, indicators }: {
+function CasesResults({ query, unmatched, validateOnServer, onValidated, indicators }: {
   query: string;
   unmatched: boolean;
   validateOnServer: boolean;
+  onValidated: (query: string) => void;
   indicators: Option[];
 }) {
   const [data, setData] = useState<CaseList>();
@@ -248,7 +305,11 @@ function CasesResults({ query, unmatched, validateOnServer, indicators }: {
   useEffect(() => {
     let active = true;
     apiGet<CaseList>(`/api/cases?${query}`).then(
-      (result) => { if (active) setData(result); },
+      (result) => {
+        if (!active) return;
+        setData(result);
+        if (validateOnServer) onValidated(query);
+      },
       (error: unknown) => {
         if (!active) return;
         const invalidFilters = validateOnServer && error instanceof ApiError && error.status === 422;
@@ -256,7 +317,7 @@ function CasesResults({ query, unmatched, validateOnServer, indicators }: {
       },
     );
     return () => { active = false; };
-  }, [query, validateOnServer]);
+  }, [query, validateOnServer, onValidated]);
 
   if (failure === "unmatched") return <NoMatches />;
   if (failure === "error") return <p className="notice notice-bad" role="alert">Не удалось загрузить кейсы.</p>;
@@ -291,17 +352,24 @@ export function Cases() {
   const query = queryFromAddress(search);
   const [meta, setMeta] = useState<Meta>();
   const [metaFailed, setMetaFailed] = useState(false);
+  const [validatedQuery, setValidatedQuery] = useState<string>();
   const options: FilterOptions | undefined = meta && {
     industry: meta.industries,
     level: meta.levels.map((level) => ({ value: level, label: level })),
     status: meta.statuses,
     reliability: meta.reliability,
-    criterion: meta.criteria,
     plan: meta.plan_indicators,
   };
   const needsOptions = selectFilters.some(({ name }) => query.has(name));
   const apiQuery = new URLSearchParams(query);
   let unmatched = false;
+  for (const { name } of dateFilters) {
+    const value = query.get(name);
+    if (value && (value.length !== 10 || value.startsWith("0000") || !formatDate(value))) {
+      apiQuery.delete(name);
+      unmatched = true;
+    }
+  }
   if (options) {
     for (const { name } of selectFilters) {
       const current = query.get(name);
@@ -312,6 +380,8 @@ export function Cases() {
     }
   }
   const requestQuery = apiQuery.toString();
+  const exportDisabled = unmatched || (!options && needsOptions && validatedQuery !== requestQuery);
+  const exportUrl = requestQuery ? `/api/export.xlsx?${requestQuery}` : "/api/export.xlsx";
 
   useEffect(() => {
     let active = true;
@@ -329,7 +399,9 @@ export function Cases() {
           <h1>Кейсы внедрения ИИ</h1>
           <p className="muted">Реестр проектов в мире, регионах России и Свердловской области.</p>
         </div>
-        <a className="btn btn-ghost" href="/api/export.xlsx" title="Вся база в Excel">Выгрузить в Excel</a>
+        {exportDisabled
+          ? <button className="btn btn-ghost" type="button" disabled>Выгрузить в Excel</button>
+          : <a className="btn btn-ghost" href={exportUrl} title="Выгрузить кейсы по применённым фильтрам">Выгрузить в Excel</a>}
       </section>
       {options && <CasesFilters key={`filters:${location.search}`} query={query} options={options} />}
       {metaFailed && <p className="notice notice-bad" role="alert">Не удалось загрузить варианты фильтров.</p>}
@@ -339,6 +411,7 @@ export function Cases() {
           query={requestQuery}
           unmatched={unmatched}
           validateOnServer={metaFailed && needsOptions}
+          onValidated={setValidatedQuery}
           indicators={meta?.plan_indicators ?? []}
         />
       ) : <p className="muted" role="status">Загрузка кейсов…</p>}
