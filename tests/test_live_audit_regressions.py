@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import pytest
@@ -5,8 +6,35 @@ import pytest
 from aidigest.confirm import confirm_case
 from aidigest.dedup import find_duplicate, merge_into
 from aidigest.models import Article, ConfirmationStatus, PlanLink
-from aidigest.national_plan import classify_plan
+from aidigest.national_plan import classify_plan, supports_indicator
 from fakes import FakeLLM, FakeSearch
+
+
+@pytest.mark.parametrize(("quote", "matches"), [
+    ("ИИ формирует цифровые профили пациентов на основе электронных медицинских карт.", True),
+    ("ИИ анализирует электронные медицинские карты для поиска дублирующихся записей.", False),
+])
+def test_new_medical_plan_link_requires_evidence_of_patient_profile(make_case, make_source, quote, matches):
+    url = "https://example.org/medicine"
+    case = make_case(metrics=[], sources=[make_source(url)])
+    article = Article(url=url, domain="example.org", title="Медицина", text=quote)
+    llm = FakeLLM([{"links": [{"indicator_id": "Медицина 1.1", "evidence_type": "patient_profile",
+                             "source_url": url, "quote": quote, "explanation": "ИИ формирует профиль."}]},
+                   {"confirmed": []}])
+    classify_plan(case, llm, [article])
+    assert [link.indicator_id for link in case.plan_links] == (["Медицина 1.1"] if matches else [])
+
+
+@pytest.mark.parametrize(("indicator_id", "quote"), [
+    ("Тарифные заявки", "Тарифные заявки обрабатываются с помощью ИИ."),
+    ("Документооборот 4.1", "В системе электронного документооборота документы обрабатываются с помощью ИИ."),
+    ("Кадастровый учёт", "На учет автоматически поставлены ранее не зарегистрированные объекты капитального "
+     "строительства, выявленные ИИ по ортофотопланам."),
+    ("Налог на сельхозземли", "Неиспользуемые сельхозземли автоматически переведены с пониженной ставки "
+     "на базовую (1,5%) налоговую ставку с помощью ИИ."),
+])
+def test_new_indicators_accept_supported_wording(indicator_id, quote):
+    assert supports_indicator(indicator_id, quote)
 
 
 @pytest.mark.parametrize(("indicator", "evidence_type", "quote"), [
@@ -20,10 +48,52 @@ def test_literal_but_irrelevant_plan_quote_does_not_create_link(make_case, make_
     case = make_case(metrics=[], sources=[make_source(url)])
     article = Article(url=url, domain="example.org", title="Новости", text=quote)
     llm = FakeLLM([{"links": [{"indicator_id": indicator, "evidence_type": evidence_type,
-                              "source_url": url, "quote": quote, "explanation": "ИИ применяют в процессе."}]}])
+                              "source_url": url, "quote": quote, "explanation": "ИИ применяют в процессе."}]},
+                   {"confirmed": []}])
 
     classify_plan(case, llm, [article])
 
+    assert case.plan_links == []
+
+
+@pytest.mark.parametrize(("confirmed", "expected"), [([0], True), ([], False)])
+def test_plan_accepts_only_verified_semantic_match(make_case, make_source, confirmed, expected):
+    from aidigest.store import _restore_case
+
+    url = "https://example.org/replies"
+    quote = ("Нейросеть составляет письма в ответ на заявления жителей. "
+             "Сотрудники вычитывают письма и отправляют их заявителям.")
+    case = make_case(title="Нейросеть в службе работы с заявлениями", metrics=[], sources=[make_source(url)])
+    article = Article(url=url, domain="example.org", title=case.title, text=quote)
+    llm = FakeLLM([{"links": [{"indicator_id": "1.2",
+                              "source_url": url, "quote": quote,
+                              "explanation": "Служба получает черновики писем. Это соответствует показателю 1.2."}]},
+                   {"confirmed": confirmed}])
+    assert not supports_indicator("1.2", quote)
+
+    classify_plan(case, llm, [article])
+    restored = _restore_case(case.model_dump(mode="json"))
+
+    assert llm.calls == 2
+    assert [link.quote for link in restored.plan_links] == ([quote] if expected else [])
+    assert all(not link.explanation for link in restored.plan_links)
+    assert restored.plan_input == case.plan_input
+
+
+def test_semantic_review_sees_source_context_of_a_planned_rollout(make_case, make_source):
+    url = "https://example.org/planned"
+    quote = "Нейросеть составляет письма в ответ на заявления жителей и передаёт их сотрудникам."
+    source = f"В следующем году планируется пилот. В сценарии пилота: {quote}"
+    case = make_case(title="Нейросеть для писем заявителям", metrics=[], sources=[make_source(url)])
+    article = Article(url=url, domain="example.org", title=case.title, text=source)
+
+    def reply(system, user):
+        if system.startswith("Соотнеси"):
+            return {"links": [{"indicator_id": "1.2", "source_url": url, "quote": quote}]}
+        assert json.loads(user)["источники"][url] == [source]
+        return {"confirmed": []}
+
+    classify_plan(case, FakeLLM(reply), [article])
     assert case.plan_links == []
 
 

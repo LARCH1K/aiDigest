@@ -18,7 +18,7 @@ CASE_HEADERS = ["Уровень", "Страна", "Регион", "Органи�
 METRIC_HEADERS = ["ID кейса", "Название кейса", "Показатель", "Критерий", "Было", "Стало", "Изменение",
                   "Единица", "Вид", "Цитата", "Источник", "Цитата проверена", "Подтверждено источниками",
                   "Расхождения", "Р-1 (Base / Project)", "Свидетельства подтверждения"]
-PLAN_HEADERS = ["Пункт", "Показатель нацплана", "ID кейса", "Название кейса", "Связь с кейсом", "Цитата", "Источник"]
+PLAN_HEADERS = ["Показатель нацплана", "ID кейса", "Название кейса", "Связь с кейсом", "Цитата", "Источник"]
 M1_HEADERS = ["ID кейса", "Название кейса", "Критерий", "Факт", "Цитата", "Источник"]
 _STATUS_ORDER = [ConfirmationStatus.CONFIRMED, ConfirmationStatus.CONFLICT, ConfirmationStatus.SINGLE]
 _WIDE = {"Суть": 60, "Показатели": 60, "Источники": 50, "Флаги": 30, "Цитата": 60, "Название": 35,
@@ -62,7 +62,7 @@ def _plan_rows(cases: list[Case]):
                 [case.id, case.title, link.explanation, link.quote, link.source_url])
     for indicator_id, indicator in PLAN_INDICATORS.items():
         for evidence in links_by_indicator.get(indicator_id, []):
-            yield [indicator_id, indicator.label, *evidence]
+            yield [indicator.label, *evidence]
 
 
 def _m1_rows(case: Case):

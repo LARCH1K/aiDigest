@@ -140,9 +140,9 @@ it("свидетельства по показателю нацплана сгр
       source_url: unsafeUrl, quote: "Ассистент готовит шаблон ответа по заявлению.",
     }],
   }));
-  expect(await screen.findByRole("heading", { name: "1.2. Подготовка проектов ответов с ИИ" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Подготовка проектов ответов с ИИ" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Показатели нацплана", level: 2 })).toBeVisible();
-  expect(screen.getAllByRole("heading", { name: "1.2. Подготовка проектов ответов с ИИ" })).toHaveLength(1);
+  expect(screen.getAllByRole("heading", { name: "Подготовка проектов ответов с ИИ" })).toHaveLength(1);
   expect(screen.queryAllByText(/Цель к|Источник целей/)).toHaveLength(0);
   expect(screen.getByText("ИИ готовит черновики ответов жителям.")).toBeVisible();
   expect(screen.getByText("«ИИ формирует проект ответа на обращение гражданина.»")).toBeVisible();

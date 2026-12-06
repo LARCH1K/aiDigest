@@ -292,6 +292,7 @@ it("ссылка с названием отрасли в другом регис
 it("выбор показателя нацплана сохраняет явное включение фильтра цифр", async () => {
   const { fetch, user } = setup("/", async () => Response.json({ total: 1, updated: null, cases: [row] }));
   const plan = await screen.findByLabelText("Показатель нацплана");
+  expect(within(plan).getByRole("option", { name: "Подготовка проектов ответов с ИИ" })).toHaveValue("1.2");
   const metrics = screen.getByLabelText("Только с цифрами");
   await user.selectOptions(plan, "1.2");
   expect(metrics).not.toBeChecked();
