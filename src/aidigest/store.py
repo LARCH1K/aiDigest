@@ -14,7 +14,7 @@ from sqlalchemy.engine import Connection, Engine
 from aidigest.db.schema import cases as cases_table
 from aidigest.db.schema import processed_urls as urls_table
 from aidigest.models import Case
-from aidigest.national_plan import supports_indicator
+from aidigest.national_plan import valid_saved_plan_link
 from aidigest.publication import publication_date
 from aidigest.quotes import metric_numbers
 
@@ -35,7 +35,7 @@ def _restore_case(payload: dict) -> Case:
         case.confirmation_attempts = 0
         case.last_confirmation_attempt = None
     case.recompute_status()
-    links = [link for link in case.plan_links if supports_indicator(link.indicator_id, link.quote)]
+    links = [link for link in case.plan_links if valid_saved_plan_link(link)]
     if links != case.plan_links:
         case.plan_links = links
         case.plan_input = None

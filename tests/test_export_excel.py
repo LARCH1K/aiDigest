@@ -60,8 +60,8 @@ def test_plan_sheet_exports_only_case_evidence(tmp_path, make_case):
     sheet = workbook["Нацплан"]
     assert sheet.max_row == 2
     headers, row = sheet.values
-    assert headers == ("Пункт", "Показатель нацплана", "ID кейса", "Название кейса", "Связь с кейсом", "Цитата", "Источник")
-    assert row == ("1.2", "Доля обращений, проекты ответов на которые сформированы с использованием ИИ",
+    assert headers == ("Показатель нацплана", "ID кейса", "Название кейса", "Связь с кейсом", "Цитата", "Источник")
+    assert row == ("Доля обращений, проекты ответов на которые сформированы с использованием ИИ",
                    case.id, case.title, link.explanation, link.quote, link.source_url)
 
 

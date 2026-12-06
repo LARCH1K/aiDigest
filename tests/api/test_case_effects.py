@@ -30,8 +30,8 @@ def effects_client(make_case, make_metric):
         make_metric(name="доля ошибок", criterion="качество", quote_verified=False),
     ])
     without_metrics = make_case(id="only_plan", metrics=[])
-    without_plan = make_case(id="only_criterion", level=Level.SVERDLOVSK, industry="ЖКХ",
-                            metrics=[make_metric(criterion="качество")])
+    medical_case = make_case(id="only_criterion", level=Level.SVERDLOVSK, industry="ЖКХ",
+                             metrics=[make_metric(criterion="качество")])
     liverpool = make_case(id="liverpool", level=Level.WORLD, country="Великобритания", region=None,
                           methodology=Methodology.M1, title="Кейс Ливерпуля", metrics=[], qualitative_evidence=[
                               QualitativeEvidence(criterion="сопутствующие риски", fact="Ответ проверяет сотрудник.",
@@ -41,7 +41,10 @@ def effects_client(make_case, make_metric):
     data = StoreData(cases=[
         Case.model_validate({**matching.model_dump(), "plan_links": [LINK], "plan_input": "fingerprint"}),
         Case.model_validate({**without_metrics.model_dump(), "plan_links": [LINK]}),
-        without_plan,
+        Case.model_validate({**medical_case.model_dump(), "plan_links": [{
+            **LINK, "indicator_id": "Медицина 1.1", "explanation": "ИИ формирует профиль пациента.",
+            "quote": "ИИ формирует цифровые профили пациентов на основе электронных медицинских карт.",
+        }]}),
         liverpool,
     ])
     app = FastAPI()
@@ -91,6 +94,7 @@ def test_list_and_detail_expose_all_metrics_and_plan_evidence(effects_client):
     ({"criterion": "качество", "plan": INDICATOR_ID}, {"matching"}),
     ({"criterion": "качество", "plan": INDICATOR_ID, "level": "Свердловская область"}, set()),
     ({"plan": INDICATOR_ID}, {"matching", "only_plan"}),
+    ({"plan": "Медицина 1.1"}, {"only_criterion"}),
     ({"plan": INDICATOR_ID, "metrics": "0"}, {"matching", "only_plan"}),
     ({"plan": INDICATOR_ID, "metrics": "1"}, {"matching"}),
 ])

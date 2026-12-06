@@ -94,11 +94,11 @@ function PlanLinks({ links, indicators }: { links: PlanLink[]; indicators: Optio
         const indicator = indicators.find(({ value }) => value === id);
         return (
           <div className="plan-item" key={id}>
-            <h3>{indicator ? `${id}. ${indicator.label}` : `Пункт ${id}`}</h3>
+            {indicator && <h3>{indicator.label}</h3>}
             <ul>
               {evidence.map(({ explanation, quote, source_url }) => (
                 <li key={source_url} className="quote">
-                  <p>{explanation}</p>
+                  {explanation && <p>{explanation}</p>}
                   <blockquote>«{quote}»</blockquote>
                   <a className="src" href={safeUrl(source_url)} target="_blank" rel="noopener noreferrer">Публикация</a>
                 </li>

@@ -92,7 +92,7 @@ function CasesFilters({ query, options }: { query: URLSearchParams; options: Fil
             <select name={name} className={name === "plan" ? "plan-select" : undefined} defaultValue={current}>
               <option value="">{empty}</option>
               {current && !options[name].some(({ value }) => value === current) && (
-                <option value={current}>{current} (устаревшее значение)</option>
+                <option value={current}>{name === "plan" ? "Показатель недоступен" : `${current} (устаревшее значение)`}</option>
               )}
               {options[name].map(({ value, label }) => <option key={value} value={value}>{formatLabel(label)}</option>)}
             </select>
@@ -131,9 +131,9 @@ function MetricsCell({ row, indicators }: { row: CaseRow; indicators: Option[] }
     );
   });
   const indicatorIds = new Set(row.plan_links.map(({ indicator_id }) => indicator_id));
-  const links = [...indicatorIds].map((id) => (
-    <li className="case-plan" key={id}>
-      <span className="tag">Нацплан</span> {indicators.find(({ value }) => value === id)?.label ?? id}
+  const links = indicators.filter(({ value }) => indicatorIds.has(value)).map(({ value, label }) => (
+    <li className="case-plan" key={value}>
+      <span className="tag">Нацплан</span> {label}
     </li>
   ));
   const lines = [...metrics, ...links];
@@ -297,7 +297,7 @@ export function Cases() {
     status: meta.statuses,
     reliability: meta.reliability,
     criterion: meta.criteria,
-    plan: meta.plan_indicators.map(({ value, label }) => ({ value, label: `${value}. ${label}` })),
+    plan: meta.plan_indicators,
   };
   const needsOptions = selectFilters.some(({ name }) => query.has(name));
   const apiQuery = new URLSearchParams(query);
