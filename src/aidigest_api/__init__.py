@@ -34,9 +34,10 @@ def create_app(engine: Engine, *, username: str | None, password: str | None, se
         except CONFIG_ERRORS:
             settings = Settings()
         token = None
-        if search_provider() == "tavily":
+        provider = search_provider()
+        if provider == "tavily":
             token = load_creds(ROOT / SECRETS_FILE, TAVILY_KEYS).get("TAVILY_TOKEN")
-        run_service = RunService(RunStore(engine), data_dir or ROOT / "data", ROOT, settings, token)
+        run_service = RunService(RunStore(engine), data_dir or ROOT / "data", ROOT, settings, token, provider=provider)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

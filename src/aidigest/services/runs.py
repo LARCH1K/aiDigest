@@ -219,11 +219,12 @@ class RunService:
 
     def __init__(self, store: RunStore, data_dir: Path, project_root: Path, settings: Settings,
                  tavily_token: str | None, popen=subprocess.Popen, now=datetime.now,
-                 fetch_usage=fetch_tavily_usage):
+                 fetch_usage=fetch_tavily_usage, *, provider: str = "yandex"):
         self.store = store
         self.data_dir = Path(data_dir)
         self.project_root = Path(project_root)
         self.settings = settings
+        self.provider = provider
         self.tavily_token = tavily_token
         self._popen = popen
         self._now = now
@@ -255,7 +256,7 @@ class RunService:
                 "limit": usage.limit if usage else None,
                 "remaining": usage.remaining if usage else None,
                 "plan": usage.plan if usage else "",
-                "run_budget": self.settings.run_budget}
+                "run_budget": self.settings.regular_run_budget(self.provider)}
 
     def start(self, params: RunParams | None = None) -> str:
         params = params or RunParams()

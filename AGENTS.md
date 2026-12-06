@@ -96,7 +96,7 @@ Design: `docs/superpowers/specs/2026-11-07-ai-cases-pipeline-design.md`, пла�
 
 ```bash
 .venv/Scripts/python -m pytest -q                       # тесты (без сети)
-.venv/Scripts/python -m aidigest run                    # регулярный цикл (~30 новых поисковых запросов)
+.venv/Scripts/python -m aidigest run                    # регулярный цикл (до 80 новых запросов Яндекса)
 .venv/Scripts/python -m aidigest run --budget 5 --levels "Свердловская область"   # отладка
 .venv/Scripts/python -m aidigest run --offline --budget 0                         # только кеш
 .venv/Scripts/python -m aidigest export                 # Excel из базы без поиска

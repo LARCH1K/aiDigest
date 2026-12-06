@@ -81,13 +81,13 @@ def _run_all(args, settings, store: Store) -> int:
     from aidigest.yandex_search import YandexSearch
 
     today = date.today()
+    provider = search_provider()
     if args.budget is not None:
         requested = args.budget
     elif args.first_run or not store.load().cases:  # пустая база — бюджет первого запуска
         requested = settings.first_run_budget
     else:
-        requested = settings.run_budget
-    provider = search_provider()
+        requested = settings.regular_run_budget(provider)
     required = TAVILY_KEYS if provider == "tavily" else YANDEX_KEYS
     creds = {} if args.offline else load_creds(ROOT / SECRETS_FILE, required)
     if not args.offline and any(not creds.get(key) for key in required):

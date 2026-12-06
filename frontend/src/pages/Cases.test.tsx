@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, useLocation } from "react-router-dom";
 import { expect, it, vi } from "vitest";
@@ -73,6 +73,14 @@ it("при ошибке справочника действительный фи
   expect(await screen.findByRole("table")).toBeVisible();
   expect(screen.getByRole("link", { name: row.title })).toBeVisible();
   expect(fetch.mock.calls.map(([url]) => url)).toContain("/api/cases?level=%D0%BC%D0%B8%D1%80");
+  expect(screen.getByRole("link", { name: "Выгрузить в Excel" }))
+    .toHaveAttribute("href", "/api/export.xlsx?level=%D0%BC%D0%B8%D1%80");
+});
+
+it("если справочник недоступен и сервер отклонил фильтр, скачивание недоступно", async () => {
+  setup("/?level=РФ", async () => Response.json({ detail: "Недопустимое значение" }, { status: 422 }), 500);
+  expect(await screen.findByRole("heading", { name: "Ничего не нашлось" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Выгрузить в Excel" })).toBeDisabled();
 });
 
 it.each([
@@ -90,6 +98,7 @@ it.each([
   expect(screen.getByLabelText(label)).toHaveValue(value);
   expect(fetch.mock.calls.map(([url]) => url)).toContain("/api/cases?");
   expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.getByRole("button", { name: "Выгрузить в Excel" })).toBeDisabled();
   await user.click(screen.getByRole("link", { name: "Сбросить" }));
   expect(await screen.findByRole("link", { name: row.title })).toBeVisible();
   expect(screen.getByLabelText(label)).toHaveValue("");
@@ -101,6 +110,8 @@ it("отправка формы обновляет адрес и запрос, �
   await user.selectOptions(screen.getByLabelText("Уровень"), "мир");
   await user.selectOptions(screen.getByLabelText("Подтверждение"), "один_источник");
   await user.selectOptions(screen.getByLabelText("Достоверность"), "низкая");
+  fireEvent.change(screen.getByLabelText("Создан с"), { target: { value: "2026-11-01" } });
+  fireEvent.change(screen.getByLabelText("Создан по"), { target: { value: "2026-11-10" } });
   await user.click(screen.getByLabelText("Только с цифрами"));
   await user.click(screen.getByLabelText("Скрыть сомнительные"));
   await user.click(screen.getByRole("button", { name: "Показать" }));
@@ -108,13 +119,19 @@ it("отправка формы обновляет адрес и запрос, �
   const search = screen.getByLabelText("Фильтры в адресе").textContent!;
   expect(Object.fromEntries(new URLSearchParams(search))).toEqual({
     q: "вода & свет", level: "мир", status: "один_источник",
-    reliability: "низкая", metrics: "1", doubtful: "1",
+    reliability: "низкая", created_from: "2026-11-01", created_to: "2026-11-10",
+    metrics: "1", doubtful: "1",
   });
   expect(fetch.mock.calls.map(([url]) => url)).toContain("/api/cases" + search);
+  expect(screen.getByRole("link", { name: "Выгрузить в Excel" }))
+    .toHaveAttribute("href", "/api/export.xlsx" + search);
 
   await user.click(screen.getByRole("link", { name: "Сбросить" }));
   expect(screen.getByLabelText("Фильтры в адресе").textContent).toBe("");
   expect(screen.getByLabelText("Поиск")).toHaveValue("");
+  expect(screen.getByLabelText("Создан с")).toHaveValue("");
+  expect(screen.getByLabelText("Создан по")).toHaveValue("");
+  expect(screen.getByRole("link", { name: "Выгрузить в Excel" })).toHaveAttribute("href", "/api/export.xlsx");
   expect(screen.getByLabelText("Только с цифрами")).not.toBeChecked();
   expect(screen.getByLabelText("Скрыть сомнительные")).not.toBeChecked();
 });
@@ -178,17 +195,22 @@ it("сортировка по кейсу учитывает организаци
     .toEqual(["/api/cases?"]);
 });
 
-it("обновление показано календарной датой и сортируется хронологически", async () => {
+it("даты создания и обновления показаны и сортируются по своим значениям", async () => {
   const { user } = setup("/", async () => Response.json({
     total: 2, updated: null,
-    cases: [row, { ...row, id: "z", title: "Анализ воздуха", updated: "2026-10-29T12:00:00Z" }],
+    cases: [row, { ...row, id: "z", title: "Анализ воздуха", first_seen: "2026-11-07", updated: "2026-10-29T12:00:00Z" }],
   }));
   const header = await screen.findByRole("columnheader", { name: "Обновлён" });
-  expect(screen.queryByRole("columnheader", { name: "В базе с" })).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: "Регион" })).toBeNull();
+  expect(screen.queryByText("Япония")).toBeNull();
+  expect(screen.getByText("05.11.2026")).toBeVisible();
+  expect(screen.getByText("07.11.2026")).toBeVisible();
   expect(screen.getByText("10.11.2026")).toBeVisible();
   expect(screen.getByText("29.10.2026")).toBeVisible();
   await user.click(header);
   expect(screen.getAllByRole("row")[1]).toHaveTextContent("Анализ воздуха");
+  await user.click(screen.getByRole("columnheader", { name: "Создан" }));
+  expect(screen.getAllByRole("row")[1]).toHaveTextContent(row.title);
 });
 
 it("показатели и связи с нацпланом раскрываются после трёх строк", async () => {
@@ -230,17 +252,20 @@ it.each([
   ["", false],
   ["&metrics=1", true],
   ["&metrics=0", false],
-])("URL сохраняет оба фильтра и учитывает параметр цифр %s", async (metrics, checked) => {
-  const { fetch } = setup("/?criterion=скорость&plan=1.2&level=мир" + metrics, async () =>
+])("URL сохраняет дату и нацплан, игнорирует старый тип эффекта и учитывает параметр цифр %s", async (metrics, checked) => {
+  const { fetch } = setup("/?criterion=скорость&created_from=2026-11-05&plan=1.2&level=мир" + metrics, async () =>
     Response.json({ total: 1, updated: null, cases: [row] }));
-  expect(await screen.findByLabelText("Тип эффекта")).toHaveValue("скорость");
-  expect(screen.getByLabelText("Показатель нацплана")).toHaveValue("1.2");
+  expect(await screen.findByLabelText("Показатель нацплана")).toHaveValue("1.2");
+  expect(screen.queryByLabelText("Тип эффекта")).toBeNull();
+  expect(screen.getByLabelText("Создан с")).toHaveValue("2026-11-05");
   expect((screen.getByLabelText("Только с цифрами") as HTMLInputElement).checked).toBe(checked);
   expect(await screen.findByRole("table")).toBeVisible();
   const request = fetch.mock.calls.find(([url]) => url.startsWith("/api/cases?"))![0];
   expect(Object.fromEntries(new URL(request, "https://aidigest.test").searchParams)).toEqual({
-    criterion: "скорость", plan: "1.2", level: "мир", ...(metrics ? { metrics: checked ? "1" : "0" } : {}),
+    created_from: "2026-11-05", plan: "1.2", level: "мир", ...(metrics ? { metrics: checked ? "1" : "0" } : {}),
   });
+  expect(screen.getByRole("link", { name: "Выгрузить в Excel" }))
+    .toHaveAttribute("href", request.replace("/api/cases", "/api/export.xlsx"));
 });
 
 it("отрасль показывается первой и передаётся вместе с выбранным уровнем", async () => {
@@ -273,15 +298,14 @@ it("выбор показателя нацплана сохраняет явно
   await user.selectOptions(plan, "");
   expect(metrics).not.toBeChecked();
   await user.selectOptions(plan, "1.2");
-  await user.selectOptions(screen.getByLabelText("Тип эффекта"), "скорость");
   await user.click(screen.getByRole("button", { name: "Показать" }));
   expect(Object.fromEntries(new URLSearchParams(screen.getByLabelText("Фильтры в адресе").textContent!)))
-    .toEqual({ criterion: "скорость", plan: "1.2" });
+    .toEqual({ plan: "1.2" });
   await user.click(screen.getByLabelText("Только с цифрами"));
   await user.click(screen.getByRole("button", { name: "Показать" }));
   const search = screen.getByLabelText("Фильтры в адресе").textContent!;
   expect(Object.fromEntries(new URLSearchParams(search))).toEqual({
-    criterion: "скорость", plan: "1.2", metrics: "1",
+    plan: "1.2", metrics: "1",
   });
   expect(fetch.mock.calls.map(([url]) => url)).toContain("/api/cases" + search);
   await user.selectOptions(screen.getByLabelText("Показатель нацплана"), "");

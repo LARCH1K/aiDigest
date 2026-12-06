@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import tempfile
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from aidigest.export_excel import export_xlsx
@@ -86,11 +86,16 @@ def sort_key(c: Case) -> tuple[int, int, int]:
 
 def filter_cases(cases: list[Case], q: str = "", level: str = "", status: str = "",
                  with_metrics: bool | None = None, hide_doubtful: bool = False, reliability: str = "",
-                 criterion: str = "", plan: str = "", industry: str = "") -> list[Case]:
+                 criterion: str = "", plan: str = "", industry: str = "",
+                 created_from: date | None = None, created_to: date | None = None) -> list[Case]:
     words = _norm(q).split()
     industry = _industry_key(industry)
     out = []
     for c in cases:
+        if created_from is not None and c.first_seen < created_from:
+            continue
+        if created_to is not None and c.first_seen > created_to:
+            continue
         if with_metrics and not any(metric_numbers(metric) for metric in c.metrics):
             continue
         if criterion:
@@ -149,6 +154,8 @@ class CaseFilter:
     criterion: str = ""
     plan: str = ""
     industry: str = ""
+    created_from: date | None = None
+    created_to: date | None = None
 
 
 class CaseService:
@@ -160,7 +167,8 @@ class CaseService:
         cases = self.store.load().cases
         shown = filter_cases(cases, q=f.q, level=f.level, status=f.status, with_metrics=f.with_metrics,
                              hide_doubtful=f.hide_doubtful, reliability=f.reliability,
-                             criterion=f.criterion, plan=f.plan, industry=f.industry)
+                             criterion=f.criterion, plan=f.plan, industry=f.industry,
+                             created_from=f.created_from, created_to=f.created_to)
         return shown, len(cases)
 
     def get(self, case_id: str) -> Case | None:
@@ -173,9 +181,9 @@ class CaseService:
             labels.setdefault(_industry_key(name), name)
         return sorted(labels.items())
 
-    def export_xlsx(self) -> bytes:
-        """Excel со всеми кейсами; файл пишется во временную папку и удаляется."""
-        cases = self.store.load().cases
+    def export_xlsx(self, filters: CaseFilter | None = None) -> bytes:
+        """Excel с отобранными кейсами; файл пишется во временную папку и удаляется."""
+        cases, _ = self.list(filters or CaseFilter())
         with tempfile.TemporaryDirectory() as tmp:
             return export_xlsx(cases, None, Path(tmp) / "cases.xlsx").read_bytes()
 

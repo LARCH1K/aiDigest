@@ -57,7 +57,7 @@ def make_svc(pg, tmp_path, popen_calls, gate):
 
     def _make(popen=None, usage=None, token="t", fetch=None):
         svc = RunService(RunStore(pg), tmp_path / "data", Path("/proj"), Settings(), token,
-                         popen=popen, now=Clock(), fetch_usage=fetch or (lambda t: usage))
+                         popen=popen, now=Clock(), fetch_usage=fetch or (lambda t: usage), provider="tavily")
         created.append(svc)
         return svc
 
