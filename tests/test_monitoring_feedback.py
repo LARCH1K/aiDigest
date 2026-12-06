@@ -25,7 +25,11 @@ def _meta(*cases):
 def test_meta_exposes_national_plan_indicators_without_targets():
     meta = _meta()
     indicators = meta["plan_indicators"]
-    assert [item["value"] for item in indicators] == ["1.1", "1.2", "2.3", "3.1", "3.2", "3.3"]
+    options = {item["value"]: item["label"] for item in indicators}
+    assert len(indicators) == len(options) == 84
+    assert {"1.1", "1.2", "2.3", "3.1", "3.2", "3.3"} <= options.keys()
+    assert options["Медицина 1.1"] == "Доля ЭМК, для которых ИИ-решением был сформирован цифровой профиль пациента"
+    assert options["Лесные пожары"] == "Доля выявленных лесных пожаров с помощью ИИ, внедренного в систему видеомониторинга"
     assert all(item.keys() == {"value", "label"} and item["label"] for item in indicators)
     assert {"plan_target_year", "plan_source"}.isdisjoint(meta)
 

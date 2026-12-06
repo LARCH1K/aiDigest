@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from aidigest.llm import LLMClient, LLMFormatError
 from aidigest.models import Article, Case, Level, PlanLink
+from aidigest.national_plan_catalog import ADDITIONAL_INDICATORS
 from aidigest.quotes import normalize_text, quote_in_text
 from aidigest.urls import normalize_url
 
@@ -38,6 +39,7 @@ PLAN_INDICATORS = {
     "3.3": PlanIndicator("Доля работников, ежедневно использующих ИИ-сервис работы с документами",
                          "daily_document_use", "Источник указывает на ежедневное использование работниками сервиса "
                          "ИИ для работы с документами. Наличие доступа само по себе не подходит."),
+    **{key: PlanIndicator(label, evidence_type, label) for key, evidence_type, label, _ in ADDITIONAL_INDICATORS},
 }
 
 # Каждая группа обязательна. Совпадение слов — нижняя граница проверки, а принадлежность
@@ -51,6 +53,7 @@ _REQUIREMENTS = {
     "3.2": (r"документ", r"загруз|загруж", r"индексир|проиндекс"),
     "3.3": (r"документ", r"сотрудник|работник|служащ|персонал",
             r"ежедневн|каждый\s+(?:рабочий\s+)?день|по\s+будням", r"использу|применя|работа"),
+    **{key: requirements for key, _, _, requirements in ADDITIONAL_INDICATORS},
 }
 _AI = re.compile(r"\bии\b|искусственн\w*\s+интеллект|нейросет|машинн\w*\s+обучени|\bgpt\b|госпромпт")
 _UNATTESTED = re.compile(

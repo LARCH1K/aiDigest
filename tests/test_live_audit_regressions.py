@@ -5,8 +5,34 @@ import pytest
 from aidigest.confirm import confirm_case
 from aidigest.dedup import find_duplicate, merge_into
 from aidigest.models import Article, ConfirmationStatus, PlanLink
-from aidigest.national_plan import classify_plan
+from aidigest.national_plan import classify_plan, supports_indicator
 from fakes import FakeLLM, FakeSearch
+
+
+@pytest.mark.parametrize(("quote", "matches"), [
+    ("ИИ формирует цифровые профили пациентов на основе электронных медицинских карт.", True),
+    ("ИИ анализирует электронные медицинские карты для поиска дублирующихся записей.", False),
+])
+def test_new_medical_plan_link_requires_evidence_of_patient_profile(make_case, make_source, quote, matches):
+    url = "https://example.org/medicine"
+    case = make_case(metrics=[], sources=[make_source(url)])
+    article = Article(url=url, domain="example.org", title="Медицина", text=quote)
+    llm = FakeLLM([{"links": [{"indicator_id": "Медицина 1.1", "evidence_type": "patient_profile",
+                             "source_url": url, "quote": quote, "explanation": "ИИ формирует профиль."}]}])
+    classify_plan(case, llm, [article])
+    assert [link.indicator_id for link in case.plan_links] == (["Медицина 1.1"] if matches else [])
+
+
+@pytest.mark.parametrize(("indicator_id", "quote"), [
+    ("Тарифные заявки", "Тарифные заявки обрабатываются с помощью ИИ."),
+    ("Документооборот 4.1", "В системе электронного документооборота документы обрабатываются с помощью ИИ."),
+    ("Кадастровый учёт", "На учет автоматически поставлены ранее не зарегистрированные объекты капитального "
+     "строительства, выявленные ИИ по ортофотопланам."),
+    ("Налог на сельхозземли", "Неиспользуемые сельхозземли автоматически переведены с пониженной ставки "
+     "на базовую (1,5%) налоговую ставку с помощью ИИ."),
+])
+def test_new_indicators_accept_supported_wording(indicator_id, quote):
+    assert supports_indicator(indicator_id, quote)
 
 
 @pytest.mark.parametrize(("indicator", "evidence_type", "quote"), [
